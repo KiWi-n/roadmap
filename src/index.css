@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;550&display=swap');
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+  }
+}
+
+/* Custom CSS to handle high-quality prints */
+@media print {
+  /* Hide all interactive elements */
+  .no-print,
+  button,
+  header,
+  footer,
+  .sticky,
+  input,
+  select,
+  .progress-widget,
+  .jira-block,
+  .legend-badge,
+  .interactive-hint {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+    margin: 0 !important;
+    padding: 1.5cm !important;
+  }
+
+  /* Make containers print-friendly */
+  .print-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+
+  /* Force page breaks after major sections if necessary */
+  .page-break {
+    page-break-after: always;
+  }
+
+  /* Keep table headers with table body */
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Show signature block at the bottom of printed page */
+  .print-only-signature {
+    display: block !important;
+    visibility: visible !important;
+    margin-top: 5rem !important;
+  }
+
+  /* Make DAG nodes appear flat, bordered and readable */
+  .dag-node-print {
+    break-inside: avoid;
+    border: 1px solid #333 !important;
+    background: #fff !important;
+    color: #000 !important;
+    opacity: 1 !important;
+    filter: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+}
+
+.print-only-signature {
+  display: none;
+}
