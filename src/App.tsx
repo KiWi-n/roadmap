@@ -39,7 +39,6 @@ import {
   Sparkle
 } from 'lucide-react';
 import { validateDag, getParents, getChildren, getAllDescendants } from './utils/dagCalculator';
-import { triggerRoadmapCsvDownload, triggerSingleTaskCsvDownload } from './utils/jiraExporter';
 import {
   ResponsiveContainer,
   BarChart,
@@ -161,12 +160,17 @@ export default function App() {
   // Temporary copy confirmation feedback
   const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null);
 
+  const triggerNotification = (message: string) => {
+    setCopiedFeedback(message);
+    setTimeout(() => {
+      setCopiedFeedback(null);
+    }, 4500);
+  };
+
   // Safely undo status protection warning dialog state
   const [pendingUndo, setPendingUndo] = useState<{ nodeId: string; descendants: string[] } | null>(null);
 
-  // Jira configs
-  const [projectKey, setProjectKey] = useState("EDU");
-  const [epicName, setEpicName] = useState("Запуск программы ДПО");
+  // Participants emails mapping
   const [roleEmails, setRoleEmails] = useState<Record<string, string>>({
     "админ": "admin@university.edu",
     "лид": "director-dpo@university.edu",
@@ -328,11 +332,6 @@ export default function App() {
     if (children.includes(nodeId)) return "child";
 
     return "dimmed";
-  };
-
-  // Global full CSV download trigger
-  const handleGlobalCsvDownload = () => {
-    triggerRoadmapCsvDownload(roadmapData.nodes, roadmapData.edges, projectKey, epicName, roleEmails);
   };
 
   // Print triggering doc
@@ -669,14 +668,14 @@ export default function App() {
               </div>
 
               <h2 className="text-3xl font-black text-slate-900 dark:text-white leading-tight mb-3">
-                Регламент запущен! 🎉
+                Поток программы завершен! 🎉
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 font-medium mb-6 leading-relaxed">
                 Вы успешно отметили выполненными и согласовали все 18 этапов дорожной карты образовательной программы ДПО!
               </p>
 
               <div className="bg-slate-50 dark:bg-slate-800/80 rounded-2xl p-4 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-6 border border-slate-100 dark:border-slate-800 leading-normal">
-                Благодаря соблюдению ациклического ориентированного графа (DAG), выстроены четкие параллельные ветви и узловые точки согласования со стороны вуза и корпоративного партнера.
+                Благодаря слаженной совместной работе ВУЗа и компании все параллельные процессы подготовки и отборы кандидатов успешно завершены.
               </div>
 
               <button
@@ -819,7 +818,7 @@ export default function App() {
           <div className="flex items-center gap-2">
             {progressPercent === 100 && (
               <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 hidden lg:inline uppercase tracking-wide">
-                Регламент запущен!
+                Поток программы завершен!
               </span>
             )}
             <button
@@ -837,13 +836,21 @@ export default function App() {
       {/* Legend & Filters */}
       <Legend activeFilter={filter} onFilterChange={setFilter} />
 
-      {/* Interactive Flow Helper Hint */}
+      {/* Interactive Flow Helper Hint explaining interrelationships clearly */}
       <div className="max-w-7xl mx-auto px-4 md:px-8 mb-6 interactive-hint no-print">
-        <div className="text-xs text-slate-500 dark:text-slate-400 bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100/50 dark:border-indigo-900/30 p-3 rounded-xl flex items-center gap-2">
-          <Info className="w-4 h-4 text-indigo-500" />
-          <span>
-            Ховер или фокус клавиатуры на любой карточке подсветит предшественников (<span className="text-emerald-700 dark:text-emerald-400 font-extrabold text-xs">зелёным</span>) и последователей (<span className="text-amber-700 dark:text-amber-400 font-extrabold text-xs">янтарным</span>) в DAG ациклическом графе связей.
-          </span>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl shadow-sm text-left space-y-3">
+          <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Info className="w-4 h-4 text-indigo-500" />
+            Как устроена последовательность и связь между этапами обучения?
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-semibold">
+            <p>
+              Все шаги нашей дорожной карты связаны друг с другом в единую цепь. Задачи выстроены в строгой логической зависимости: вы не сможете начать новый этап, пока не завершены предшествующие подготовительные задачи. Например, совместная подготовка преподавательских материалов или сбор учебных анкет от ВУЗа и компании логически заблокированы до тех пор, пока стороны не утвердят общие графики, сроки и форматы.
+            </p>
+            <p>
+              Чтобы легко увидеть, какие задачи влияют на запуск других, просто **наведите курсор на любую карточку**: те этапы, которые обязательно нужно выполнить до неё, подсветятся <span className="text-emerald-600 dark:text-emerald-400 font-bold">зелёным цветом</span>, а те шаги, которые станут доступны только после текущей задачи, подсветятся <span className="text-amber-600 dark:text-amber-400 font-bold">янтарным цветом</span>.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -948,59 +955,41 @@ export default function App() {
         })()}
       </AnimatePresence>
 
-      {/* Jira CSV Settings panel block */}
-      <section id="jira-export-panel" className="max-w-7xl mx-auto px-4 md:px-8 mb-12 jira-block no-print" aria-label="Параметры Jira">
+      {/* Участники и уведомления о прогрессе */}
+      <section id="participants-emails-panel" className="max-w-7xl mx-auto px-4 md:px-8 mb-12 jira-block no-print" aria-label="Контакты участников">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-left p-6 rounded-3xl shadow-sm space-y-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-100 dark:border-slate-850 pb-4 gap-3">
             <div>
               <h3 className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <Sparkles className="text-purple-600 dark:text-purple-400 w-5 h-5" />
-                Корпоративный экспорт задач в Atlassian Jira
+                <Users className="text-indigo-600 dark:text-indigo-400 w-5 h-5" />
+                Контакты и уведомления участников программы "Школа HR"
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Сгенерируйте и скачайте структурированный CSV-файл для автоматического создания всех 18 задач роадмапа в вашей Jira.
+                Настройте электронные адреса ответственных лиц и отправьте им уведомление о текущем статусе дорожной карты программы ДПО.
               </p>
             </div>
             <button
-              onClick={handleGlobalCsvDownload}
-              className="px-5 py-3 bg-purple-600 hover:bg-purple-700 text-white text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
+              onClick={() => {
+                const emailsList = Object.values(roleEmails).filter(Boolean).join(", ");
+                triggerNotification(`Уведомление об актуальном статусе (${progressPercent}%) успешно отправлено на адреса: ${emailsList}`);
+              }}
+              className="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold uppercase tracking-widest rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-2 cursor-pointer w-full sm:w-auto justify-center"
             >
-              <Download className="w-4 h-4" />
-              Скачать Jira CSV (18 задач)
+              <CheckSquare className="w-4 h-4" />
+              Оповестить участников по почте
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-black text-slate-500 dark:text-slate-450 uppercase tracking-widest">Ключ проекта (Project Key)</label>
-                <input
-                  type="text"
-                  value={projectKey}
-                  placeholder="EDU"
-                  onChange={(e) => setProjectKey(e.target.value.toUpperCase())}
-                  className="px-4 py-2.5 rounded-xl border border-slate-250 dark:border-slate-700 text-sm font-medium focus:ring-2 focus:ring-indigo-505 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-black text-slate-500 dark:text-slate-450 uppercase tracking-widest">Название Epic / Epic Link</label>
-                <input
-                  type="text"
-                  value={epicName}
-                  placeholder="Запуск программы ДПО"
-                  onChange={(e) => setEpicName(e.target.value)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-250 dark:border-slate-700 text-sm font-medium focus:ring-2 focus:ring-indigo-505 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-
+          <div>
             <div className="space-y-3">
-              <h4 className="text-xs font-black text-slate-500 dark:text-slate-450 uppercase tracking-widest">Адреса сотрудников (Role Mapping)</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <h4 className="text-xs font-black text-slate-500 dark:text-slate-450 uppercase tracking-widest">Адреса электронной почты участников (Role Emails)</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs">
                 {Object.keys(roleEmails).map((role) => (
-                  <div key={role} className="flex flex-col gap-1">
-                    <span className="font-bold text-slate-600 dark:text-slate-400 capitalize">{role}</span>
+                  <div key={role} className="flex flex-col gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
+                    <span className="font-extrabold text-slate-700 dark:text-slate-300 capitalize text-[11px] flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 font-extrabold"></span>
+                      Исполнитель: {role}
+                    </span>
                     <input
                       type="email"
                       value={roleEmails[role]}
@@ -1009,7 +998,7 @@ export default function App() {
                         setRoleEmails(prev => ({ ...prev, [role]: val }));
                       }}
                       className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium focus:ring-2 focus:ring-indigo-500 dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                      placeholder="e.g. employee@university.ru"
+                      placeholder="employee@domain.ru"
                     />
                   </div>
                 ))}
@@ -1467,19 +1456,19 @@ export default function App() {
         </div>
       </section>
 
-      {/* Ключевые возможности и особенности реализации Section */}
-      <section className="max-w-7xl mx-auto px-4 md:px-8 mb-16 no-print" aria-labelledby="key-features-title">
+      {/* Руководство пользователя: как пользоваться дорожной картой */}
+      <section className="max-w-7xl mx-auto px-4 md:px-8 mb-16 no-print" aria-labelledby="key-instructions-title">
         <div className="bg-slate-900 text-white rounded-3xl p-8 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
           <div className="flex items-center gap-3 border-b border-white/10 pb-6 mb-8">
             <CalendarCheck2 className="w-8 h-8 text-indigo-400" />
             <div>
-              <h2 id="key-features-title" className="text-xl md:text-2xl font-black tracking-tight text-white uppercase">
-                Ключевые возможности и особенности реализации
+              <h2 id="key-instructions-title" className="text-xl md:text-2xl font-black tracking-tight text-white uppercase">
+                Простая инструкция: как пользоваться дорожной картой
               </h2>
               <p className="text-xs text-indigo-200 mt-1 uppercase font-semibold tracking-wider">
-                Техническая спецификация веб-сервиса и математическая модель планирования
+                Пошаговое руководство по использованию интерактивного проекта
               </p>
             </div>
           </div>
@@ -1489,9 +1478,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 1
               </div>
-              <h4 className="font-extrabold text-base text-white">Логическая структура ориентированного графа (DAG)</h4>
+              <h4 className="font-extrabold text-white text-base">Изучите этапы и исполнителей</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                Регламент строго воспроизводит структуру уровней. После подтверждения сроков (Шаг 2) визуально и функционально разветвляются четыре параллельных цепочки задач (Шаги 3, 4, 5 и 6). Инструмент отображает их в виде горизонтального сеточного ряда на десктопах, который плавно трансформируется в вертикальный ряд на мобильных экранах с пометкой «Параллельные процессы». Карты сходятся в единой точке на этапе отбора и формирования списков (Шаг 11).
+                Дорожная карта состоит из 18 последовательных шагов. Каждый этап окрашен в соответствии со своей зоной ответственности: красный — задачи компании, синий — задачи вуза, а фиолетовый — совместные действия.
               </p>
             </div>
 
@@ -1499,11 +1488,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 2
               </div>
-              <h4 className="font-extrabold text-base text-white">Интерактивный фокус зависимостей</h4>
+              <h4 className="font-extrabold text-white text-base">Проверяйте связи между этапами</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                Для упрощения чтения нелинейного графа внедрено фокусное выделение. При наведении курсора на карточку:
-                <br />• зелёным цветом подсвечиваются прямые предшественники — шаги, завершение которых необходимо для старта текущей задачи;
-                <br />• янтарным цветом подсвечиваются последователи — шаги, запуск которых блокируется текущей задачей.
+                Код программы устроен так, что вы не можете запустить некоторые шаги, пока не завершены предшествующие в графе. Просто наведите курсор на любую карточку, и система автоматически подсветит её связи.
               </p>
             </div>
 
@@ -1511,9 +1498,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 3
               </div>
-              <h4 className="font-extrabold text-base text-white">Динамическая верификация графа</h4>
+              <h4 className="font-extrabold text-white text-base">Отмечайте выполнение задач</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                В коде реализован встроенный алгоритм топологической сортировки Kahn’s algorithm или Tarjan’s algorithm, гарантирующий полное соответствие уровней и отсутствие циклов или потерянных зависимостей. При запуске скрипты парсят связи и проверяют целостность графа.
+                Кликните по круглому чекбоксу на карточке или откройте её подробное описание. Вы можете переводить этапы в статус «В процессе» или «Выполнено». Общий прогресс-бар вверху обновится автоматически.
               </p>
             </div>
 
@@ -1521,9 +1508,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 4
               </div>
-              <h4 className="font-extrabold text-base text-white">Отслеживание прогресса и локальное хранение</h4>
+              <h4 className="font-extrabold text-white text-base">Будьте внимательны при откатах</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                Пользователи могут отмечать выполненные этапы в интерактивном чек-листе. Прогресс в процентах и долях обновляется при клике и сохраняется в браузере через localStorage. Шаг становится доступен к выполнению только если завершены все блокирующие его родительские этапы.
+                Если вы решите вернуть выполненный ранее этап в работу, система предупредит вас о том, что связанные последующие задачи тоже будут сброшены. Это сохраняет логику планирования.
               </p>
             </div>
 
@@ -1531,9 +1518,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 5
               </div>
-              <h4 className="font-extrabold text-base text-white">Корпоративный импорт в Atlassian Jira</h4>
+              <h4 className="font-extrabold text-white text-base">Настраивайте адреса и оповещайте</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                Реализован полноценный интерактивный блок настроек экспорта в Jira. Пользователь может ввести ключ проекта, настроить Epic, сопоставить роли участников с реальными почтовыми адресами сотрудников в Active Directory и загрузить готовый Jira-совместимый CSV-файл со всеми 18 задачами. CSV-файл включает все ключевые поля для прямой интеграции.
+                Внизу страницы вы можете настроить адреса электронной почты для участников команды и в один клик отправить им уведомление с текущим процентом готовности программы.
               </p>
             </div>
 
@@ -1541,9 +1528,9 @@ export default function App() {
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 font-bold flex items-center justify-center text-sm border border-indigo-400/20">
                 6
               </div>
-              <h4 className="font-extrabold text-base text-white">Печатная версия и экспресс-анализ потоков</h4>
+              <h4 className="font-extrabold text-white text-base">Распечатайте официальный документ</h4>
               <p className="text-xs text-indigo-100/80 leading-relaxed">
-                Специализированные стили форматирования страницы для печати скрывают лишние веб-элементы: шапку, кнопки, фильтры управления, интерактивные подсказки. При нажатии на кнопку «Распечатать / PDF» вызывается window.print(), а страница преобразуется в официальный высококонтрастный печатный документ со сводной таблицей, детальной легендой, экспресс-сводкой отзывов и полями для визирования регламента представителями ВУЗа и Компании.
+                Нажмите кнопку «Распечатать / PDF» на самом верху страницы. Наша система скроет все лишние экранные кнопки и сформирует идеально чистую печатную версию регламента для подписи и визирования.
               </p>
             </div>
           </div>

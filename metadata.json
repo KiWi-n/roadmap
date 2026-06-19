@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Интерактивная дорожная карта процесса реализации программы ДПО \"Школа HR\"",
+  "description": "Интерактивная дорожная карта и планировщик запуска образовательной программы ДПО \"Школа HR\" с совместным отслеживанием прогресса.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
